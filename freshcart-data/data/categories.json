@@ -1,0 +1,58 @@
+[
+  {
+    "id": "cat-vegetables",
+    "name": "Vegetables",
+    "imageUrl": "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300",
+    "displayOrder": 1,
+    "isActive": true
+  },
+  {
+    "id": "cat-fruits",
+    "name": "Fruits",
+    "imageUrl": "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=300",
+    "displayOrder": 2,
+    "isActive": true
+  },
+  {
+    "id": "cat-dairy",
+    "name": "Dairy & Eggs",
+    "imageUrl": "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=300",
+    "displayOrder": 3,
+    "isActive": true
+  },
+  {
+    "id": "cat-bakery",
+    "name": "Bakery",
+    "imageUrl": "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=300",
+    "displayOrder": 4,
+    "isActive": true
+  },
+  {
+    "id": "cat-staples",
+    "name": "Atta & Rice",
+    "imageUrl": "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300",
+    "displayOrder": 5,
+    "isActive": true
+  },
+  {
+    "id": "cat-snacks",
+    "name": "Snacks",
+    "imageUrl": "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=300",
+    "displayOrder": 6,
+    "isActive": true
+  },
+  {
+    "id": "cat-beverages",
+    "name": "Beverages",
+    "imageUrl": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=300",
+    "displayOrder": 7,
+    "isActive": true
+  },
+  {
+    "id": "cat-meat",
+    "name": "Meat & Fish",
+    "imageUrl": "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=300",
+    "displayOrder": 8,
+    "isActive": true
+  }
+]

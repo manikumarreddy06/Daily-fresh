@@ -1,0 +1,101 @@
+[
+  {
+    "id": "slot-gva-1",
+    "apartmentId": "apt-green-valley",
+    "date": "2026-11-24",
+    "startTime": "07:00",
+    "endTime": "09:30",
+    "capacity": 50,
+    "isActive": true
+  },
+  {
+    "id": "slot-gva-2",
+    "apartmentId": "apt-green-valley",
+    "date": "2026-11-24",
+    "startTime": "17:00",
+    "endTime": "19:30",
+    "capacity": 50,
+    "isActive": true
+  },
+  {
+    "id": "slot-gva-3",
+    "apartmentId": "apt-green-valley",
+    "date": "2026-11-25",
+    "startTime": "07:00",
+    "endTime": "09:30",
+    "capacity": 40,
+    "isActive": true
+  },
+  {
+    "id": "slot-srh-1",
+    "apartmentId": "apt-sunrise-heights",
+    "date": "2026-11-24",
+    "startTime": "07:30",
+    "endTime": "10:00",
+    "capacity": 35,
+    "isActive": true
+  },
+  {
+    "id": "slot-srh-2",
+    "apartmentId": "apt-sunrise-heights",
+    "date": "2026-11-24",
+    "startTime": "18:00",
+    "endTime": "20:30",
+    "capacity": 35,
+    "isActive": true
+  },
+  {
+    "id": "slot-mhb-1",
+    "apartmentId": "apt-my-home-bhooja",
+    "date": "2026-11-24",
+    "startTime": "07:00",
+    "endTime": "09:30",
+    "capacity": 60,
+    "isActive": true
+  },
+  {
+    "id": "slot-mhb-2",
+    "apartmentId": "apt-my-home-bhooja",
+    "date": "2026-11-24",
+    "startTime": "17:30",
+    "endTime": "20:00",
+    "capacity": 60,
+    "isActive": true
+  },
+  {
+    "id": "slot-asz-1",
+    "apartmentId": "apt-aparna-sarovar",
+    "date": "2026-11-24",
+    "startTime": "07:00",
+    "endTime": "09:30",
+    "capacity": 50,
+    "isActive": true
+  },
+  {
+    "id": "slot-asz-2",
+    "apartmentId": "apt-aparna-sarovar",
+    "date": "2026-11-24",
+    "startTime": "18:00",
+    "endTime": "20:30",
+    "capacity": 50,
+    "isActive": true
+  },
+  {
+    "id": "slot-rvr-1",
+    "apartmentId": "apt-rainbow-vistas",
+    "date": "2026-11-24",
+    "startTime": "08:00",
+    "endTime": "10:30",
+    "capacity": 45,
+    "isActive": true
+  },
+  {
+    "id": "slot-rvr-2",
+    "apartmentId": "apt-rainbow-vistas",
+    "date": "2026-11-24",
+    "startTime": "18:00",
+    "endTime": "20:30",
+    "capacity": 45,
+    "isActive": true
+  }
+]
