@@ -4,7 +4,7 @@
     "name": "Fresh Tomatoes (Hybrid)",
     "description": "Farm-fresh ripe red tomatoes sourced from local farms in Telangana. Perfect for curries, salads, and gravies.",
     "categoryId": "cat-vegetables",
-    "regularPricePaise": 3800,
+    "regularPricePaise": 4200,
     "unit": "kg",
     "minimumOrderQuantity": 1,
     "quantityStep": 1,
