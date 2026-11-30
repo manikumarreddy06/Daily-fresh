@@ -35,6 +35,7 @@ export default function CheckoutScreen() {
   const [villaNumber, setVillaNumber] = useState(profile?.defaultAddress ?? '');
   const [name, setName] = useState(profile?.name ?? '');
   const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'upi'>('cash_on_delivery');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{
@@ -42,6 +43,7 @@ export default function CheckoutScreen() {
     villaNumber: string;
     totalPaise: number;
     savingsPaise: number;
+    paymentMethod: 'cash_on_delivery' | 'upi';
     waUrl?: string;
   } | null>(null);
 
@@ -92,6 +94,7 @@ export default function CheckoutScreen() {
         items,
         subtotalPaise: subtotal,
         deliveryFeePaise: deliveryFee,
+        paymentMethod,
         notes: notes.trim(),
       });
 
@@ -153,13 +156,35 @@ export default function CheckoutScreen() {
         waUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
       }
 
-      // 4. Clear cart & trigger Instamart-style celebration modal
+      // 4. If UPI selected, open installed UPI apps with exact amount
+      if (paymentMethod === 'upi') {
+        const upiId = process.env.EXPO_PUBLIC_UPI_ID || 'dailyfresh@okaxis';
+        const upiName = process.env.EXPO_PUBLIC_UPI_NAME || 'Daily Fresh';
+        const amountRupees = (total / 100).toFixed(2);
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent('Daily Fresh Order ' + orderId)}`;
+        try {
+          const canOpen = await Linking.canOpenURL(upiUrl);
+          if (canOpen) {
+            await Linking.openURL(upiUrl);
+          } else {
+            Alert.alert(
+              'No UPI App Found',
+              `Could not find an installed UPI app on this device. You can still pay ₹${amountRupees} to ${upiId} or pay on delivery.`,
+            );
+          }
+        } catch {
+          // Proceed to celebration modal even if UPI chooser is dismissed/unavailable
+        }
+      }
+
+      // 5. Clear cart & trigger Instamart-style celebration modal
       clearCart();
       setSuccessInfo({
         orderId,
         villaNumber: villaNumber.trim(),
         totalPaise: total,
         savingsPaise,
+        paymentMethod,
         waUrl,
       });
     } catch (err: unknown) {
@@ -270,19 +295,59 @@ export default function CheckoutScreen() {
           </View>
         </View>
 
-        {/* Payment Method */}
+        {/* Payment Method (Radio Buttons) */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Payment Method</Text>
-          <View style={styles.paymentRow}>
-            <Ionicons name="cash-outline" size={24} color="#2E7D32" />
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.paymentName}>Cash / UPI on Delivery</Text>
-              <Text style={styles.paymentDesc}>Pay upon receiving your fresh groceries</Text>
+          <Text style={styles.cardSubtitle}>Select how you would like to pay</Text>
+
+          {/* Option 1: Cash on Delivery */}
+          <TouchableOpacity
+            style={[
+              styles.paymentRow,
+              paymentMethod === 'cash_on_delivery' && styles.paymentRowSelected,
+            ]}
+            onPress={() => setPaymentMethod('cash_on_delivery')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.radioOuter, paymentMethod === 'cash_on_delivery' && styles.radioSelected]}>
+              {paymentMethod === 'cash_on_delivery' && <View style={styles.radioDot} />}
             </View>
-            <View style={styles.radioSelected}>
-              <View style={styles.radioDot} />
+            <Ionicons
+              name="cash-outline"
+              size={22}
+              color={paymentMethod === 'cash_on_delivery' ? '#1B5E20' : Colors.textSecondary}
+              style={{ marginLeft: 12 }}
+            />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.paymentName}>Cash on Delivery (COD)</Text>
+              <Text style={styles.paymentDesc}>Pay cash when your groceries arrive</Text>
             </View>
-          </View>
+          </TouchableOpacity>
+
+          {/* Option 2: Proceed via UPI */}
+          <TouchableOpacity
+            style={[
+              styles.paymentRow,
+              { marginTop: 10 },
+              paymentMethod === 'upi' && styles.paymentRowSelected,
+            ]}
+            onPress={() => setPaymentMethod('upi')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.radioOuter, paymentMethod === 'upi' && styles.radioSelected]}>
+              {paymentMethod === 'upi' && <View style={styles.radioDot} />}
+            </View>
+            <Ionicons
+              name="phone-portrait-outline"
+              size={22}
+              color={paymentMethod === 'upi' ? '#1B5E20' : Colors.textSecondary}
+              style={{ marginLeft: 12 }}
+            />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.paymentName}>Proceed via UPI</Text>
+              <Text style={styles.paymentDesc}>Pay via GPay, PhonePe, Paytm or any installed UPI app</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Order Summary */}
@@ -331,7 +396,11 @@ export default function CheckoutScreen() {
           ) : (
             <>
               <Ionicons name="checkmark-circle" size={22} color={Colors.white} style={{ marginRight: 8 }} />
-              <Text style={styles.submitBtnText}>Place Order • {formatPrice(total)}</Text>
+              <Text style={styles.submitBtnText}>
+                {paymentMethod === 'upi'
+                  ? `Pay via UPI & Place Order • ${formatPrice(total)}`
+                  : `Place Order (COD) • ${formatPrice(total)}`}
+              </Text>
             </>
           )}
         </TouchableOpacity>
@@ -344,6 +413,7 @@ export default function CheckoutScreen() {
           villaNumber={successInfo.villaNumber}
           totalPaise={successInfo.totalPaise}
           savingsPaise={successInfo.savingsPaise}
+          paymentLabel={successInfo.paymentMethod === 'upi' ? 'UPI Payment' : 'Cash on Delivery'}
           hasWhatsApp={!!successInfo.waUrl}
           onSendWhatsApp={async () => {
             if (successInfo.waUrl) {
@@ -482,11 +552,15 @@ const styles = StyleSheet.create({
   paymentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F8E9',
+    backgroundColor: '#FAFAFA',
     padding: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: '#C8E6C9',
+    borderColor: Colors.border,
+  },
+  paymentRowSelected: {
+    backgroundColor: '#F1F8E9',
+    borderColor: Colors.primary,
   },
   paymentName: {
     fontSize: Typography.fontSizes.sm,
@@ -498,14 +572,17 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
-  radioSelected: {
+  radioOuter: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: Colors.primary,
+    borderColor: Colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  radioSelected: {
+    borderColor: Colors.primary,
   },
   radioDot: {
     width: 10,

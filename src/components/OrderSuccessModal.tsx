@@ -49,6 +49,7 @@ interface OrderSuccessModalProps {
   villaNumber: string;
   totalPaise: number;
   savingsPaise: number;
+  paymentLabel?: string;
   hasWhatsApp?: boolean;
   onSendWhatsApp?: () => void;
   onViewOrders: () => void;
@@ -61,6 +62,7 @@ export function OrderSuccessModal({
   villaNumber,
   totalPaise,
   savingsPaise,
+  paymentLabel = 'Cash on Delivery',
   hasWhatsApp,
   onSendWhatsApp,
   onViewOrders,
@@ -283,7 +285,7 @@ export function OrderSuccessModal({
               <Text style={styles.detailValue}>Villa {villaNumber}</Text>
             </View>
             <View style={[styles.detailRow, { marginBottom: 0 }]}>
-              <Text style={styles.detailLabel}>Amount (COD / UPI)</Text>
+              <Text style={styles.detailLabel}>Amount ({paymentLabel})</Text>
               <Text style={[styles.detailValue, { color: '#1B5E20', fontSize: 15 }]}>
                 {formatPrice(totalPaise)}
               </Text>

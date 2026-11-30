@@ -13,6 +13,7 @@ export interface CreateOrderParams {
   subtotalPaise: number;
   deliveryFeePaise?: number;
   deliveryDate?: string; // YYYY-MM-DD
+  paymentMethod?: 'cash_on_delivery' | 'upi';
   notes?: string;
 }
 
@@ -46,7 +47,7 @@ export const orderService = {
           total_paise: totalPaise,
           status: 'confirmed',
           delivery_date: deliveryDate,
-          payment_method: 'cash_on_delivery',
+          payment_method: params.paymentMethod ?? 'cash_on_delivery',
           payment_status: 'pending',
           notes: params.notes || '',
         })
