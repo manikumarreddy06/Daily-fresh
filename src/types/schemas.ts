@@ -26,6 +26,7 @@ export const ProductSchema = z.object({
   minimumOrderQuantity: z.number().int().positive(),
   quantityStep: z.number().int().positive(),
   imageUrl: z.string().url(),
+  isActive: z.boolean().optional(),
   isAvailable: z.boolean(),
   isFeatured: z.boolean(),
   displayOrder: z.number().int(),

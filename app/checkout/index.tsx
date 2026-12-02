@@ -1,7 +1,7 @@
 // ============================================================
 // Daily Fresh — Simplified Single-Community Checkout
 // ============================================================
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -31,9 +31,26 @@ export default function CheckoutScreen() {
   const { profile, setProfile, addOrder } = useAppStore();
   const { appConfig } = useCatalogueStore();
 
-  const [phone, setPhone] = useState(profile?.phoneNumber ?? '');
-  const [villaNumber, setVillaNumber] = useState(profile?.defaultAddress ?? '');
-  const [name, setName] = useState(profile?.name ?? '');
+  const savedPhone = profile?.phoneNumber && profile.phoneNumber !== '9876543210' ? profile.phoneNumber : '';
+  const savedVilla = profile?.defaultAddress && profile.defaultAddress !== 'Tower A, Flat 402' ? profile.defaultAddress : '';
+  const savedName = profile?.name && profile.name !== 'Daily Fresh Customer' && profile.name !== 'FreshCart Customer' ? profile.name : '';
+
+  const [phone, setPhone] = useState(savedPhone);
+  const [villaNumber, setVillaNumber] = useState(savedVilla);
+  const [name, setName] = useState(savedName);
+
+  // Sync saved details once AsyncStorage finishes hydrating
+  useEffect(() => {
+    if (!phone && profile?.phoneNumber && profile.phoneNumber !== '9876543210') {
+      setPhone(profile.phoneNumber);
+    }
+    if (!villaNumber && profile?.defaultAddress && profile.defaultAddress !== 'Tower A, Flat 402') {
+      setVillaNumber(profile.defaultAddress);
+    }
+    if (!name && profile?.name && profile.name !== 'Daily Fresh Customer' && profile.name !== 'FreshCart Customer') {
+      setName(profile.name);
+    }
+  }, [profile]);
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'upi'>('cash_on_delivery');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -156,24 +173,25 @@ export default function CheckoutScreen() {
         waUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
       }
 
-      // 4. If UPI selected, open installed UPI apps with exact amount
+      // 4. If UPI selected, open installed UPI apps directly (bypassing Android 11+ canOpenURL restriction)
       if (paymentMethod === 'upi') {
-        const upiId = process.env.EXPO_PUBLIC_UPI_ID || 'dailyfresh@okaxis';
-        const upiName = process.env.EXPO_PUBLIC_UPI_NAME || 'Daily Fresh';
+        const upiId = (process.env.EXPO_PUBLIC_UPI_ID || 'dailyfresh@okaxis').trim();
+        const upiName = (process.env.EXPO_PUBLIC_UPI_NAME || 'Daily Fresh').trim();
         const amountRupees = (total / 100).toFixed(2);
-        const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent('Daily Fresh Order ' + orderId)}`;
+        const upiParams = `pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent('Daily Fresh Order ' + orderId)}`;
+        const upiUrl = `upi://pay?${upiParams}`;
         try {
-          const canOpen = await Linking.canOpenURL(upiUrl);
-          if (canOpen) {
-            await Linking.openURL(upiUrl);
-          } else {
+          await Linking.openURL(upiUrl);
+        } catch {
+          // Fallback: try PhonePe scheme directly if generic upi:// chooser failed
+          try {
+            await Linking.openURL(`phonepe://pay?${upiParams}`);
+          } catch {
             Alert.alert(
-              'No UPI App Found',
-              `Could not find an installed UPI app on this device. You can still pay ₹${amountRupees} to ${upiId} or pay on delivery.`,
+              'Open UPI App Manually',
+              `Could not auto-launch a UPI app. Please pay ₹${amountRupees} to UPI ID: ${upiId}`,
             );
           }
-        } catch {
-          // Proceed to celebration modal even if UPI chooser is dismissed/unavailable
         }
       }
 

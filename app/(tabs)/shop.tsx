@@ -1,12 +1,12 @@
 // ============================================================
 // FreshCart — Shop / Catalogue Screen
 // ============================================================
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
   View, Text, FlatList, TextInput, ScrollView,
   StyleSheet, TouchableOpacity, RefreshControl,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../../src/constants/theme';
@@ -26,9 +26,15 @@ export default function ShopScreen() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(params.categoryId ?? null);
 
-  useEffect(() => {
-    fetchAll();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchAll();
+      const interval = setInterval(() => {
+        fetchAll();
+      }, 30000);
+      return () => clearInterval(interval);
+    }, [fetchAll]),
+  );
 
   useEffect(() => {
     if (params.categoryId) {

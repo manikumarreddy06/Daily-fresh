@@ -6,6 +6,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Product, Category, Apartment, DeliverySlot, AppConfig } from '../types';
 import { catalogueService } from '../services/catalogueService';
+import { supabase } from '../services/supabase';
 import defaultProducts from '../../freshcart-data/data/products.json';
 import defaultCategories from '../../freshcart-data/data/categories.json';
 import defaultApartments from '../../freshcart-data/data/apartments.json';
@@ -22,11 +23,13 @@ interface CatalogueState {
   error: string | null;
   lastFetchedAt: string | null;
 
-  fetchAll: () => Promise<void>;
+  fetchAll: (force?: boolean, silent?: boolean) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
-const STALE_AFTER_MS = 15 * 60 * 1000; // 15 minutes
+const STALE_AFTER_MS = 15 * 1000; // 15 seconds for near real-time price sync
+let realtimeStarted = false;
+let isFetchingNow = false;
 
 export const useCatalogueStore = create<CatalogueState>()(
   persist(
@@ -40,42 +43,56 @@ export const useCatalogueStore = create<CatalogueState>()(
       error: null,
       lastFetchedAt: null,
 
-      fetchAll: async () => {
-        const { lastFetchedAt, isLoading } = get();
-        if (isLoading) return;
-        // Skip if fresh
+      fetchAll: async (force = false, silent = true) => {
+        if (!realtimeStarted) {
+          realtimeStarted = true;
+          supabase
+            .channel('catalogue-realtime')
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'products' },
+              () => {
+                get().fetchAll(true, true);
+              },
+            )
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'categories' },
+              () => {
+                get().fetchAll(true, true);
+              },
+            )
+            .subscribe();
+        }
+
+        const { lastFetchedAt } = get();
+        if (isFetchingNow) return;
+        // Skip if fresh (unless forced)
         if (
+          !force &&
           lastFetchedAt &&
           Date.now() - new Date(lastFetchedAt).getTime() < STALE_AFTER_MS
         ) {
           return;
         }
-        set({ isLoading: true, error: null });
+        isFetchingNow = true;
+        if (!silent) {
+          set({ isLoading: true, error: null });
+        }
         try {
-          // 1. Fetch app-config.json first using default/configured base URL
-          const appConfig = await catalogueService.fetchConfig();
-
-          // 2. Read catalogueBaseUrl from the fetched configuration (fallback to configured base URL)
           const baseUrl =
-            appConfig.catalogueBaseUrl?.trim() ||
+            get().appConfig?.catalogueBaseUrl?.trim() ||
             catalogueService.getBaseUrl();
 
-          // 3. Fetch products, categories, apartments, and delivery slots using that base URL
-          const [products, categories, apartments, deliverySlots] =
-            await Promise.all([
-              catalogueService.fetchProducts(baseUrl),
-              catalogueService.fetchCategories(baseUrl),
-              catalogueService.fetchApartments(baseUrl),
-              catalogueService.fetchDeliverySlots(baseUrl),
-            ]);
+          // Fetch products & categories directly from Supabase (with JSON fallback)
+          const [products, categories] = await Promise.all([
+            catalogueService.fetchProducts(baseUrl),
+            catalogueService.fetchCategories(baseUrl),
+          ]);
 
-          // 4. Store fetched configuration & data in store
           set({
-            appConfig,
-            products,
+            products: products.filter((p) => p.isActive !== false),
             categories,
-            apartments,
-            deliverySlots,
             isLoading: false,
             error: null,
             lastFetchedAt: new Date().toISOString(),
@@ -83,19 +100,36 @@ export const useCatalogueStore = create<CatalogueState>()(
         } catch (err: unknown) {
           const message =
             err instanceof Error ? err.message : 'Failed to load catalogue';
-          // Preserve existing cached catalogue in AsyncStorage, update loading and error
           set({ isLoading: false, error: message });
+        } finally {
+          isFetchingNow = false;
+          set({ isLoading: false });
         }
       },
 
       refresh: async () => {
+        isFetchingNow = false;
         set({ lastFetchedAt: null, error: null });
-        await get().fetchAll();
+        await get().fetchAll(true, false);
       },
     }),
     {
       name: 'freshcart-catalogue',
       storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        products: state.products,
+        categories: state.categories,
+        apartments: state.apartments,
+        deliverySlots: state.deliverySlots,
+        appConfig: state.appConfig,
+        lastFetchedAt: state.lastFetchedAt,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.isLoading = false;
+          state.error = null;
+        }
+      },
     },
   ),
 );

@@ -14,14 +14,14 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.dailyfresh.app"
+      "bundleIdentifier": "com.dailyfresh.community"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#F9BD38"
       },
-      "package": "com.freshcart.app",
+      "package": "com.dailyfresh.community",
       "permissions": ["android.permission.INTERNET"]
     },
     "web": {

@@ -3,26 +3,24 @@
 // ============================================================
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, ScrollView, StyleSheet, TouchableOpacity,
+  View, Text, TextInput, ScrollView, StyleSheet,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../../src/constants/theme';
 import { useAppStore } from '../../src/store/appStore';
-import { useCatalogueStore } from '../../src/store/catalogueStore';
 import { Button } from '../../src/components/ui';
 
 export default function ProfileScreen() {
-  const router = useRouter();
-  const { profile, setProfile, selectedApartmentId, orders, logout } = useAppStore();
-  const { apartments } = useCatalogueStore();
-  const apartment = apartments.find((a) => a.id === selectedApartmentId);
+  const { profile, setProfile, orders } = useAppStore();
 
-  const [name, setName] = useState(profile?.name ?? '');
+  const initialName = profile?.name && profile.name !== 'Daily Fresh Customer' && profile.name !== 'FreshCart Customer' ? profile.name : '';
+  const initialPhone = profile?.phoneNumber && profile.phoneNumber !== '9876543210' ? profile.phoneNumber : '';
+  const initialAddress = profile?.defaultAddress && profile.defaultAddress !== 'Tower A, Flat 402' ? profile.defaultAddress : '';
+
+  const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(profile?.email ?? '');
-  const [phone, setPhone] = useState(profile?.phoneNumber ?? '');
-  const [address, setAddress] = useState(profile?.defaultAddress ?? '');
+  const [phone, setPhone] = useState(initialPhone);
+  const [address, setAddress] = useState(initialAddress);
   const [landmark, setLandmark] = useState(profile?.defaultLandmark ?? '');
   const [saved, setSaved] = useState(false);
 
@@ -30,11 +28,6 @@ export default function ProfileScreen() {
     setProfile({ name, email, phoneNumber: phone, defaultAddress: address, defaultLandmark: landmark });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
-  }
-
-  function handleLogout() {
-    logout();
-    router.replace('/onboarding');
   }
 
   return (
@@ -47,45 +40,43 @@ export default function ProfileScreen() {
 
         {/* Stats */}
         <View style={styles.stats}>
-          <StatBox label="Orders" value={orders.length.toString()} />
+          <StatBox label="Total Orders" value={orders.length.toString()} />
           <StatBox
-            label="Apartment"
-            value={apartment?.name ?? '—'}
-            onPress={() => router.push('/onboarding')}
+            label="Saved Villa / Flat"
+            value={address.trim() || 'Not set yet'}
           />
         </View>
 
         {/* Contact */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Contact Details</Text>
-          <Field label="Name" value={name} onChange={setName} placeholder="Your full name" />
+          <Field label="Name (Optional)" value={name} onChange={setName} placeholder="Your full name" />
           <Field
-            label="Email"
-            value={email}
-            onChange={setEmail}
-            placeholder="Your email address"
-            keyboardType="email-address"
-          />
-          <Field
-            label="Phone"
+            label="Phone Number"
             value={phone}
             onChange={setPhone}
             placeholder="10-digit mobile number"
             keyboardType="phone-pad"
           />
+          <Field
+            label="Email (Optional)"
+            value={email}
+            onChange={setEmail}
+            placeholder="Your email address"
+            keyboardType="email-address"
+          />
         </View>
 
         {/* Default Address */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Default Delivery Address</Text>
+          <Text style={styles.sectionTitle}>Saved Delivery Address</Text>
           <Field
-            label="Address"
+            label="Villa / Flat Number"
             value={address}
             onChange={setAddress}
-            placeholder="Flat no, building, street…"
-            multiline
+            placeholder="e.g. Villa 42, V-108, Flat 3B"
           />
-          <Field label="Landmark" value={landmark} onChange={setLandmark} placeholder="Near park, opposite school…" />
+          <Field label="Delivery Instructions (Optional)" value={landmark} onChange={setLandmark} placeholder="e.g. Leave at door" />
         </View>
 
         <Button
@@ -95,31 +86,17 @@ export default function ProfileScreen() {
           size="lg"
           style={styles.saveBtn}
         />
-
-        {/* Change apartment */}
-        <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/onboarding')} activeOpacity={0.8}>
-          <Ionicons name="location-outline" size={18} color={Colors.primary} />
-          <Text style={styles.linkText}>Change apartment community</Text>
-          <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />
-        </TouchableOpacity>
-
-        {/* Sign Out */}
-        <TouchableOpacity style={styles.logoutRow} onPress={handleLogout} activeOpacity={0.8}>
-          <Ionicons name="log-out-outline" size={18} color={Colors.error} />
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function StatBox({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
-  const Wrapper = onPress ? TouchableOpacity : View;
+function StatBox({ label, value }: { label: string; value: string }) {
   return (
-    <Wrapper style={styles.statBox} onPress={onPress} activeOpacity={0.8}>
+    <View style={styles.statBox}>
       <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </Wrapper>
+    </View>
   );
 }
 

@@ -64,6 +64,7 @@ export interface Product {
   minimumOrderQuantity: number;
   quantityStep: number;
   imageUrl: string;
+  isActive?: boolean;
   isAvailable: boolean;
   isFeatured: boolean;
   displayOrder: number;

@@ -12,14 +12,12 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import { useAppStore } from '../src/store/appStore';
 import { useCatalogueStore } from '../src/store/catalogueStore';
 
 const { width } = Dimensions.get('window');
 
 export default function SplashScreen() {
   const router = useRouter();
-  const { hasOnboarded, selectedApartmentId } = useAppStore();
   const { fetchAll } = useCatalogueStore();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -51,23 +49,19 @@ export default function SplashScreen() {
       }),
     ]).start();
 
-    // Navigate after splash duration
+    // Navigate directly to Home screen after splash duration
     const timer = setTimeout(() => {
       Animated.timing(fadeAnim, {
         toValue: 0,
         duration: 300,
         useNativeDriver: true,
       }).start(() => {
-        if (!hasOnboarded || !selectedApartmentId) {
-          router.replace('/onboarding');
-        } else {
-          router.replace('/(tabs)');
-        }
+        router.replace('/(tabs)');
       });
     }, 2200);
 
     return () => clearTimeout(timer);
-  }, [hasOnboarded, selectedApartmentId]);
+  }, []);
 
   return (
     <View style={styles.container}>

@@ -1,12 +1,12 @@
 // ============================================================
 // Daily Fresh — Home Screen (Redesigned with Market Price Comparison)
 // ============================================================
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  RefreshControl, Image, ActivityIndicator,
+  RefreshControl, Image, ActivityIndicator, AppState,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../../src/constants/theme';
@@ -23,9 +23,22 @@ export default function HomeScreen() {
     useCatalogueStore();
   const { addItem, items, totalItems } = useCartStore();
 
+  useFocusEffect(
+    useCallback(() => {
+      fetchAll();
+      const interval = setInterval(() => {
+        fetchAll();
+      }, 30000);
+      return () => clearInterval(interval);
+    }, [fetchAll]),
+  );
+
   useEffect(() => {
-    fetchAll();
-  }, []);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') fetchAll(true);
+    });
+    return () => sub.remove();
+  }, [fetchAll]);
 
   const featured = products.filter((p) => p.isFeatured && p.isAvailable).slice(0, 8);
   const cartCount = totalItems();
