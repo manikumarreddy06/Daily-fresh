@@ -113,7 +113,9 @@ export default function OrderDetailScreen() {
             bgColor={(STATUS_COLOR[order.status] ?? Colors.info) + '25'}
             size="md"
           />
-          <Text style={styles.orderId}>Order #{order.id.slice(-6).toUpperCase()}</Text>
+          <Text style={styles.orderId}>
+            {order.id.startsWith('ORD-') ? order.id : `Order #${order.id.slice(-6).toUpperCase()}`}
+          </Text>
           <Text style={styles.meta}>Placed on {formatDate(order.createdAt)}</Text>
         </View>
 

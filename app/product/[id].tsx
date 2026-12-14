@@ -80,9 +80,11 @@ export default function ProductDetailScreen() {
         {cartQty > 0 ? (
           <Stepper
             value={cartQty}
-            min={product.minimumOrderQuantity}
+            min={0}
             step={product.quantityStep}
-            onChange={(q) => updateQuantity(product.id, q)}
+            onChange={(q) =>
+              updateQuantity(product.id, q < product.minimumOrderQuantity ? 0 : q)
+            }
           />
         ) : (
           <Button

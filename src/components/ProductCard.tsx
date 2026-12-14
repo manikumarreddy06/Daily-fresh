@@ -65,9 +65,11 @@ export function ProductCard({
             {quantity > 0 && onQuantityChange ? (
               <Stepper
                 value={quantity}
-                min={product.minimumOrderQuantity}
+                min={0}
                 step={product.quantityStep}
-                onChange={onQuantityChange}
+                onChange={(q) =>
+                  onQuantityChange(q < product.minimumOrderQuantity ? 0 : q)
+                }
               />
             ) : (
               <TouchableOpacity

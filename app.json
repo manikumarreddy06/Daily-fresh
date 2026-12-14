@@ -22,7 +22,11 @@
         "backgroundColor": "#F9BD38"
       },
       "package": "com.dailyfresh.community",
-      "permissions": ["android.permission.INTERNET"]
+      "googleServicesFile": "./android/app/google-services.json",
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -31,6 +35,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-notifications",
       [
         "expo-splash-screen",
         {

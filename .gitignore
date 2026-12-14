@@ -9,23 +9,34 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native & Build Artifacts
-.kotlin/
-*.orig.*
+# Secrets & Signing Keys (NEVER commit)
+.env
+.env*.local
+*.keystore
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
-*.apk
-*.aab
+*.pem
+google-services.json
+GoogleService-Info.plist
 
-# generated native folders
+# Native Build Caches & Outputs
 /ios
-/android
+.kotlin/
 .gradle/
 build/
 .cxx/
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/.kotlin/
+android/local.properties
+*.orig.*
+*.apk
+*.aab
 
 # Metro
 .metro-health-check*
@@ -36,16 +47,14 @@ yarn-debug.*
 yarn-error.*
 *.log
 
-# IDE & OS
+# IDE, AI Assistants & OS
 .idea/
 .vscode/
+.claude/
+.agent/
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# local env & secrets
-.env
-.env*.local
 
 # typescript
 *.tsbuildinfo

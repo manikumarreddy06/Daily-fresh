@@ -7,10 +7,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { Colors } from '../src/constants/theme';
+import { useAppStore } from '../src/store/appStore';
+import {
+  registerForPushNotificationsAsync,
+  subscribeToNotifications,
+} from '../src/services/notificationService';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const { profile } = useAppStore();
   const [fontsLoaded] = useFonts({
     // Using system fonts — extend with custom fonts here
   });
@@ -20,6 +26,12 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
+
+  useEffect(() => {
+    registerForPushNotificationsAsync(profile?.phoneNumber, profile?.defaultAddress);
+    const unsubscribe = subscribeToNotifications(profile?.phoneNumber);
+    return unsubscribe;
+  }, [profile?.phoneNumber, profile?.defaultAddress]);
 
   if (!fontsLoaded) return null;
 

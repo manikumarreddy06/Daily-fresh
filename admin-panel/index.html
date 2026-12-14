@@ -111,6 +111,15 @@
         is_available: true,
       });
 
+      // Push Notifications State
+      const [notificationsList, setNotificationsList] = useState([]);
+      const [deviceTokensCount, setDeviceTokensCount] = useState(0);
+      const [notifTitle, setNotifTitle] = useState('');
+      const [notifBody, setNotifBody] = useState('');
+      const [notifTargetPhone, setNotifTargetPhone] = useState('');
+      const [sendingNotif, setSendingNotif] = useState(false);
+      const [notifyOnAdd, setNotifyOnAdd] = useState(true);
+
       function toggleVillaExpand(villaNumber) {
         setExpandedVillas(prev => ({ ...prev, [villaNumber]: !prev[villaNumber] }));
       }
@@ -176,6 +185,19 @@
             setProductsTableMissing(false);
             setProducts(prodData);
           }
+
+          // Fetch notifications & registered device count
+          const { data: notifData, error: notifErr } = await supabase
+            .from('notifications')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(20);
+          if (!notifErr && notifData) setNotificationsList(notifData);
+
+          const { count: tokenCount, error: tokenErr } = await supabase
+            .from('device_tokens')
+            .select('*', { count: 'exact', head: true });
+          if (!tokenErr && tokenCount != null) setDeviceTokensCount(tokenCount);
         } catch (err) {
           console.error("Fetch error:", err);
           if (!silent) setConnectionError(err.message || 'Error fetching data from Supabase');
@@ -487,6 +509,59 @@
         setShowAddProductModal(true);
       }
 
+      async function sendPushNotification({ title, body, type = 'broadcast', target_phone = null }) {
+        if (!supabase) return { fcmSent: 0, fcmError: 'No Supabase client' };
+        const { error } = await supabase.from('notifications').insert({
+          title: title.trim(),
+          body: body.trim(),
+          type,
+          target_phone: target_phone ? target_phone.trim() : null,
+        });
+        if (error) throw error;
+
+        // Invoke Edge Function for background FCM push delivery
+        try {
+          const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-push', {
+            body: { title: title.trim(), body: body.trim(), target_phone: target_phone ? target_phone.trim() : null },
+          });
+          if (fnErr) return { fcmSent: 0, fcmError: fnErr.message || 'Edge function error' };
+          if (fnData?.error) return { fcmSent: 0, fcmError: fnData.error };
+          return { fcmSent: fnData?.sent ?? 0, fcmTotal: fnData?.total ?? 0 };
+        } catch (err) {
+          return { fcmSent: 0, fcmError: err.message || 'Edge function not deployed' };
+        }
+      }
+
+      async function handleSendBroadcast(e) {
+        e.preventDefault();
+        if (!notifTitle.trim() || !notifBody.trim()) {
+          alert('Please enter both a Title and Message.');
+          return;
+        }
+        setSendingNotif(true);
+        try {
+          const res = await sendPushNotification({
+            title: notifTitle,
+            body: notifBody,
+            type: 'broadcast',
+            target_phone: notifTargetPhone.trim() || null,
+          });
+          setNotifTitle('');
+          setNotifBody('');
+          setNotifTargetPhone('');
+          await fetchData(true);
+          if (res?.fcmError) {
+            alert(`Notification saved to Supabase, but background FCM Push failed:\n${res.fcmError}\n\nMake sure you deployed the send-push Edge Function and set FIREBASE_SERVICE_ACCOUNT.`);
+          } else {
+            alert(`Notification sent to ${res?.fcmSent ?? 0} device(s) via Firebase FCM!`);
+          }
+        } catch (err) {
+          alert('Failed to send notification: ' + err.message + '\n\nMake sure supabase_notifications_schema.sql has been run in Supabase SQL Editor.');
+        } finally {
+          setSendingNotif(false);
+        }
+      }
+
       async function handleAddProduct(e) {
         e.preventDefault();
         if (!supabase) return;
@@ -528,6 +603,18 @@
               display_order: products.length + 1,
             });
             if (error) throw error;
+
+            if (notifyOnAdd && newProduct.is_active) {
+              try {
+                await sendPushNotification({
+                  title: `🆕 Fresh ${newProduct.name.trim()} Added!`,
+                  body: `Now available on Daily Fresh for ₹${newProduct.regularRupees}/${newProduct.unit}. Order now!`,
+                  type: 'new_product',
+                });
+              } catch {
+                // Ignore if notifications table not created yet
+              }
+            }
           }
 
           setShowAddProductModal(false);
@@ -703,6 +790,15 @@
                   }`}
               >
                 🥦 Products &amp; Prices ({products.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('notifications')}
+                className={`py-2.5 font-semibold border-b-2 transition ${activeTab === 'notifications'
+                    ? 'border-[#F9BD38] text-[#F9BD38]'
+                    : 'border-transparent text-green-100 hover:text-white'
+                  }`}
+              >
+                🔔 Notifications ({deviceTokensCount})
               </button>
               <button
                 onClick={() => setActiveTab('settings')}
@@ -1388,7 +1484,96 @@
               </div>
             )}
 
-            {/* TAB 5: DATABASE SETTINGS */}
+            {/* TAB 5: PUSH NOTIFICATIONS */}
+            {activeTab === 'notifications' && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">Send Push Notification</h2>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Notify residents about new items, price drops, or announcements.
+                      </p>
+                    </div>
+                    <span className="bg-emerald-100 text-emerald-900 text-xs font-extrabold px-3 py-1 rounded-full">
+                      📱 {deviceTokensCount} Devices
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleSendBroadcast} className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Notification Title *</label>
+                      <input
+                        type="text"
+                        required
+                        value={notifTitle}
+                        onChange={(e) => setNotifTitle(e.target.value)}
+                        placeholder="e.g. 🥭 Fresh Mangoes Just Arrived!"
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Message *</label>
+                      <textarea
+                        rows="3"
+                        required
+                        value={notifBody}
+                        onChange={(e) => setNotifBody(e.target.value)}
+                        placeholder="e.g. Order today for fresh doorstep delivery tomorrow morning at ₹120/kg!"
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Target Phone Number <span className="font-normal text-slate-400">(Leave empty to send to ALL users)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={notifTargetPhone}
+                        onChange={(e) => setNotifTargetPhone(e.target.value)}
+                        placeholder="Optional: e.g. 9876543210"
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={sendingNotif}
+                      className="w-full bg-[#1B5E20] hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-extrabold shadow transition"
+                    >
+                      {sendingNotif ? 'Sending...' : '🔔 Send Notification Now'}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                  <h3 className="text-base font-bold text-slate-900 mb-3">Recent Broadcasts</h3>
+                  {notificationsList.length === 0 ? (
+                    <div className="py-10 text-center text-slate-400 text-xs">
+                      No notifications sent yet. Make sure <code>supabase_notifications_schema.sql</code> has been run in Supabase.
+                    </div>
+                  ) : (
+                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                      {notificationsList.map((n) => (
+                        <div key={n.id} className="border border-slate-200 rounded-lg p-3 bg-slate-50">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900 text-xs">{n.title}</span>
+                            <span className="text-[10px] text-slate-500">
+                              {new Date(n.created_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1">{n.body}</p>
+                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">
+                            {n.target_phone ? `Sent to: ${n.target_phone}` : 'Broadcast to All Users'}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 6: DATABASE SETTINGS */}
             {activeTab === 'settings' && (
               <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                 <h2 className="text-lg font-bold text-slate-900 mb-1">Supabase API Configuration</h2>
@@ -1620,6 +1805,17 @@
                       />
                       Featured on Home
                     </label>
+                    {!editingProductId && (
+                      <label className="flex items-center gap-1.5 font-semibold text-emerald-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={notifyOnAdd}
+                          onChange={(e) => setNotifyOnAdd(e.target.checked)}
+                          className="accent-[#1B5E20]"
+                        />
+                        🔔 Notify all users about this new item
+                      </label>
+                    )}
                   </div>
                 </div>
 

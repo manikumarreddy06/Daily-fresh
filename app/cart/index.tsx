@@ -122,9 +122,11 @@ function CartItemRow({
         <View style={styles.itemActions}>
           <Stepper
             value={item.quantity}
-            min={item.product.minimumOrderQuantity}
+            min={0}
             step={item.product.quantityStep}
-            onChange={onQuantityChange}
+            onChange={(q) =>
+              onQuantityChange(q < item.product.minimumOrderQuantity ? 0 : q)
+            }
           />
           <TouchableOpacity onPress={onRemove} style={styles.removeBtn}>
             <Ionicons name="trash-outline" size={18} color={Colors.error} />

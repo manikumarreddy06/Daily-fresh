@@ -25,34 +25,91 @@ export interface SupabaseOrderResult {
 
 export const orderService = {
   /**
+   * Generate per-user/villa incremental daily order ID: e.g. ORD-164-121426-001
+   */
+  async generateNextOrderId(villaNumber: string): Promise<string> {
+    const cleanVilla =
+      villaNumber
+        .replace(/villa\s*(no\.?|#|:)?/gi, '')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .toUpperCase()
+        .slice(0, 8) || 'USER';
+
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const yy = String(now.getFullYear()).slice(-2);
+    const dateTag = `${mm}${dd}${yy}`;
+    const prefix = `ORD-${cleanVilla}-${dateTag}-`;
+
+    try {
+      const { data } = await supabase
+        .from('orders')
+        .select('id')
+        .like('id', `${prefix}%`)
+        .order('id', { ascending: false })
+        .limit(1);
+
+      if (data && data.length > 0 && typeof data[0].id === 'string') {
+        const lastSeqStr = data[0].id.replace(prefix, '');
+        const lastSeq = parseInt(lastSeqStr, 10);
+        if (!isNaN(lastSeq)) {
+          return `${prefix}${String(lastSeq + 1).padStart(3, '0')}`;
+        }
+      }
+    } catch {
+      // Fallback to 001 if query fails
+    }
+
+    return `${prefix}001`;
+  },
+
+  /**
    * Submit a new customer order to Supabase
    */
   async submitOrder(params: CreateOrderParams): Promise<SupabaseOrderResult> {
-    const orderId = 'ORD-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(Math.random() * 1000);
+    let orderId = await this.generateNextOrderId(params.villaNumber);
     const deliveryFee = params.deliveryFeePaise ?? 0;
     const totalPaise = params.subtotalPaise + deliveryFee;
     const deliveryDate = params.deliveryDate || new Date().toISOString().split('T')[0];
 
     try {
-      // 1. Insert order header
-      const { data: orderData, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          id: orderId,
-          customer_phone: params.phoneNumber.trim(),
-          villa_number: params.villaNumber.trim(),
-          customer_name: params.customerName?.trim() || 'Resident',
-          subtotal_paise: params.subtotalPaise,
-          delivery_fee_paise: deliveryFee,
-          total_paise: totalPaise,
-          status: 'confirmed',
-          delivery_date: deliveryDate,
-          payment_method: params.paymentMethod ?? 'cash_on_delivery',
-          payment_status: 'pending',
-          notes: params.notes || '',
-        })
-        .select()
-        .single();
+      // 1. Insert order header (with retry in case of concurrent same-millisecond order)
+      let orderError: any = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await supabase
+          .from('orders')
+          .insert({
+            id: orderId,
+            customer_phone: params.phoneNumber.trim(),
+            villa_number: params.villaNumber.trim(),
+            customer_name: params.customerName?.trim() || 'Resident',
+            subtotal_paise: params.subtotalPaise,
+            delivery_fee_paise: deliveryFee,
+            total_paise: totalPaise,
+            status: 'confirmed',
+            delivery_date: deliveryDate,
+            payment_method: params.paymentMethod ?? 'cash_on_delivery',
+            payment_status: 'pending',
+            notes: params.notes || '',
+          })
+          .select()
+          .single();
+
+        orderError = res.error;
+        if (!orderError) break;
+
+        // If duplicate primary key, increment sequence and retry
+        if (orderError.code === '23505') {
+          const parts = orderId.split('-');
+          const lastIdx = parts.length - 1;
+          const seq = parseInt(parts[lastIdx] || '1', 10) || 1;
+          parts[lastIdx] = String(seq + 1).padStart(3, '0');
+          orderId = parts.join('-');
+        } else {
+          break;
+        }
+      }
 
       if (orderError) {
         console.warn('Supabase order insert warning:', orderError);

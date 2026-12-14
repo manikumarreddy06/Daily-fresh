@@ -24,6 +24,7 @@ import { Button, Divider } from '../../src/components/ui';
 import { OrderSuccessModal } from '../../src/components/OrderSuccessModal';
 import { formatPrice, getMarketPricePaise } from '../../src/utils/format';
 import { orderService } from '../../src/services/orderService';
+import { registerForPushNotificationsAsync } from '../../src/services/notificationService';
 
 export default function CheckoutScreen() {
   const router = useRouter();
@@ -101,6 +102,7 @@ export default function CheckoutScreen() {
       defaultAddress: villaNumber.trim(),
       name: name.trim() || `Villa ${villaNumber.trim()}`,
     });
+    registerForPushNotificationsAsync(phone.trim(), villaNumber.trim());
 
     try {
       // 1. Submit order to Supabase

@@ -159,7 +159,9 @@ export default function OrdersScreen() {
               onPress={() => router.push(`/orders/${order.id}`)}
             >
               <View style={styles.cardHeader}>
-                <Text style={styles.orderId}>Order #{order.id.slice(-6).toUpperCase()}</Text>
+                <Text style={styles.orderId}>
+                  {order.id.startsWith('ORD-') ? order.id : `Order #${order.id.slice(-6).toUpperCase()}`}
+                </Text>
                 <View style={[styles.statusPill, { backgroundColor: badgeColor + '1A', borderColor: badgeColor }]}>
                   <View style={[styles.statusDot, { backgroundColor: badgeColor }]} />
                   <Text style={[styles.statusLabel, { color: badgeColor }]}>
